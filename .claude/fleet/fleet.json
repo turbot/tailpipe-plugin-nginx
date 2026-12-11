@@ -1,14 +1,37 @@
 {
+  "warm": "go mod download",
+  "warmProbe": "go.sum",
+  "platforms": ["darwin", "linux"],
+  "tools": ["go"],
   "secrets": {},
+  "releasePr": {
+    "workflow": "shipyard-release.yml",
+    "base": "main",
+    "via": "router",
+    "autoMerge": true
+  },
+  "releasePrep": { "via": "router" },
+  "merge": {
+    "personPaths": [
+      ".github/**",
+      ".claude/**",
+      "CLAUDE.md",
+      ".epics/*/epic.md",
+      ".epics/*/decisions.md",
+      ".epics/*/design/**",
+      ".goreleaser.yml"
+    ]
+  },
   "chores": {
     "security-audit": {
-      "off": true
+      "when": "tue week 3",
+      "areas": [
+        "access log row enrichment: time_local and time_iso8601 parsing, and tp_ips, tp_domains, tp_akas and tp_usernames from untrusted log fields (tables/access_log/access_log_table.go)",
+        "conversion of a user-supplied Nginx log_format layout to a regex, with its token allow-list and overrides (tables/access_log/access_log_table_format.go)",
+        "the default combined preset layout that parses untrusted access log lines (tables/access_log/access_log_table_format_presets.go)",
+        "registration of the access log table, its custom format type and the format presets (nginx/plugin.go)"
+      ]
     },
-    "secret-scan": {
-      "off": true
-    },
-    "dependencies": {
-      "off": true
-    }
+    "secret-scan": { "off": true }
   }
 }
