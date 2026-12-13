@@ -49,7 +49,7 @@ done
 if [ "$newest" = true ]; then
   line=${pin%.*} # go1.26.12 -> go1.26
   latest=$(curl -fsSL --retry 3 'https://go.dev/dl/?mode=json' | jq -r '.[].version' |
-    grep -E "^${line//./\\.}\.[0-9]+$" | sort -V | tail -n 1)
+    { grep -E "^${line//./\\.}\.[0-9]+$" || true; } | sort -V | tail -n 1)
   [ -n "$latest" ] || fail "go.dev lists no release of $line (is that Go line out of support?)"
   [ "$latest" = "$pin" ] || fail "go.mod pins $pin, but the newest $line patch is $latest: bump the toolchain line"
   echo "ok: $pin is the newest patch of $line"

@@ -1,6 +1,10 @@
 # The plugin is pure Go: cgo is off for every target, so each binary is static and needs no glibc.
 # .github/scripts/check-release-binaries.sh fails a PR whose Linux binaries are not static or not built with the
 # Go version go.mod pins (the `toolchain` line).
+#
+# GOTOOLCHAIN in each build is that same version, written again here on purpose. The shared publish workflow installs its own Go
+# with actions/setup-go, which sets GOTOOLCHAIN=local, so go.mod's `toolchain` line alone would not change the Go that builds a
+# release. When you bump the `toolchain` line, bump the four GOTOOLCHAIN lines with it: the PR check fails until they agree.
 before:
   hooks:
     - go mod tidy
@@ -13,6 +17,7 @@ builds:
       - amd64
     env:
       - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.26.12
     flags:
       - -tags=netgo
     ldflags:
@@ -26,6 +31,7 @@ builds:
       - arm64
     env:
       - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.26.12
     flags:
       - -tags=netgo
     ldflags:
@@ -39,6 +45,7 @@ builds:
       - arm64
     env:
       - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.26.12
     flags:
       - -tags=netgo
     ldflags:
@@ -52,6 +59,7 @@ builds:
       - amd64
     env:
       - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.26.12
     flags:
       - -tags=netgo
     ldflags:
