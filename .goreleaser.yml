@@ -4,7 +4,7 @@
 #
 # GOTOOLCHAIN in each build is that same version, written again here on purpose. The shared publish workflow installs its own Go
 # with actions/setup-go, which sets GOTOOLCHAIN=local, so go.mod's `toolchain` line alone would not change the Go that builds a
-# release. When you bump the `toolchain` line, bump the four GOTOOLCHAIN lines with it: the PR check fails until they agree.
+# release. When you bump the `toolchain` line, bump all four GOTOOLCHAIN lines with it. The PR check reads only the two Linux binaries, so it catches a stale Linux line, not a darwin one.
 before:
   hooks:
     - go mod tidy
