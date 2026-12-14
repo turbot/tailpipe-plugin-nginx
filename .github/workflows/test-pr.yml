@@ -46,10 +46,29 @@ jobs:
           version: v2.15.0
           args: --timeout=20m
 
+  # Builds the release binaries the way a release does (the same goreleaser config, a snapshot, nothing published) and checks the
+  # Linux ones: static, built with cgo off, built with the Go version go.mod pins. A change that breaks any of those fails here.
+  release-binaries:
+    name: static release binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: build --clean --snapshot --timeout=30m
+      - run: .github/scripts/check-release-binaries.sh dist
+
   test-pr:
     name: test-pr
     if: always()
-    needs: [test, lint]
+    needs: [test, lint, release-binaries]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
