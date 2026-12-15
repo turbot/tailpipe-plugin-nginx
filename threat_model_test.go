@@ -49,9 +49,9 @@ func tableRow(doc, file string) (string, bool) {
 var (
 	reTriggerBlock = regexp.MustCompile(`(?ms)^on:\s*\n(.*?)(?:^\S|\z)`)
 	reTriggerKey   = regexp.MustCompile(`(?m)^  ([a-z_]+):`)
-	rePermission   = regexp.MustCompile(`(?m)^\s+([a-z-]+): (read|write)\s*$`)
+	rePermission   = regexp.MustCompile(`\b([a-z-]+):\s*(read|write)\b`)
 	reSecret       = regexp.MustCompile(`secrets\.([A-Za-z0-9_]+)`)
-	reReusable     = regexp.MustCompile(`(?m)^\s+uses:\s*\S+/\.github/workflows/([\w.-]+)@([^\s#]+)`)
+	reReusable     = regexp.MustCompile(`(?m)^\s+uses:\s*(\S+)/\.github/workflows/([\w.-]+)@([^\s#]+)`)
 	reStepUses     = regexp.MustCompile(`(?m)^\s+-?\s*uses:\s*([^\s#]+)@([^\s#]+)`)
 	reSHA          = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
@@ -100,12 +100,19 @@ func Test_ThreatModel_RowMatchesEachWorkflow(t *testing.T) {
 		if strings.Contains(text, "secrets: inherit") {
 			need("blanket secret grant", "`secrets: inherit`")
 		}
+		if !strings.Contains(text, "permissions:") {
+			t.Errorf("%s sets no permissions:, so it gets the repository's default token rights; set them explicitly", name)
+		}
+		if strings.Contains(text, "toJSON(secrets") || strings.Contains(text, "secrets[") {
+			t.Errorf("%s reads secrets as a whole; name each secret so THREAT-MODEL.md can state it", name)
+		}
 		for _, m := range reReusable.FindAllStringSubmatch(text, -1) {
-			if reSHA.MatchString(m[2]) {
-				need("shared workflow pinned to a commit", "`"+m[1]+"`")
+			need("shared workflow's repository", "`"+m[1]+"`")
+			if reSHA.MatchString(m[3]) {
+				need("shared workflow pinned to a commit", "`"+m[2]+"`")
 				need("shared workflow pinned to a commit", "commit SHA")
 			} else {
-				need("shared workflow ref", "`"+m[1]+"@"+m[2]+"`")
+				need("shared workflow ref", "`"+m[2]+"@"+m[3]+"`")
 			}
 		}
 		// the model says every step's action is pinned to a commit
