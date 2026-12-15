@@ -105,8 +105,15 @@ func Test_Controls_EscapedQuoteStaysInItsField(t *testing.T) {
 		t.Fatal("line did not match")
 	}
 	for i, name := range re.SubexpNames() {
-		if name == "remote_addr" && m[i] != "9.9.9.9" {
-			t.Errorf("remote_addr = %q, want 9.9.9.9", m[i])
+		switch name {
+		case "remote_addr":
+			if m[i] != "9.9.9.9" {
+				t.Errorf("remote_addr = %q, want 9.9.9.9", m[i])
+			}
+		case "http_user_agent":
+			if want := `evil\x22 1.2.3.4 \x22x`; m[i] != want {
+				t.Errorf("http_user_agent = %q, want %q", m[i], want)
+			}
 		}
 	}
 }

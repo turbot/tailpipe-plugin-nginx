@@ -20,40 +20,102 @@ func readThreatModel(t *testing.T) string {
 	return string(b)
 }
 
-func Test_ThreatModel_NamesEveryWorkflow(t *testing.T) {
-	doc := readThreatModel(t)
-	files, err := filepath.Glob(".github/workflows/*.yml")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no workflows found (err %v)", err)
-	}
-	for _, f := range files {
-		name := filepath.Base(f)
-		if !strings.Contains(doc, "`"+name+"`") {
-			t.Errorf("THREAT-MODEL.md does not name workflow %s", name)
-		}
-	}
-}
-
-func Test_ThreatModel_NamesEverySecret(t *testing.T) {
-	doc := readThreatModel(t)
-	files, _ := filepath.Glob(".github/workflows/*.yml")
-	re := regexp.MustCompile(`secrets\.([A-Za-z0-9_]+)`)
-	for _, f := range files {
-		b, err := os.ReadFile(f)
+func workflowFiles(t *testing.T) []string {
+	t.Helper()
+	var files []string
+	for _, pattern := range []string{".github/workflows/*.yml", ".github/workflows/*.yaml"} {
+		m, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
-			if m[1] == "GITHUB_TOKEN" {
-				continue
-			}
-			if !strings.Contains(doc, "`"+m[1]+"`") {
-				t.Errorf("THREAT-MODEL.md does not name secret %s used in %s", m[1], filepath.Base(f))
+		files = append(files, m...)
+	}
+	if len(files) == 0 {
+		t.Fatal("no workflows found")
+	}
+	return files
+}
+
+// tableRow returns the threat model's row for a workflow: the line that starts "| `<file>` |".
+func tableRow(doc, file string) (string, bool) {
+	for _, line := range strings.Split(doc, "\n") {
+		if strings.HasPrefix(line, "| `"+file+"` |") {
+			return line, true
+		}
+	}
+	return "", false
+}
+
+var (
+	reTriggerBlock = regexp.MustCompile(`(?ms)^on:\s*\n(.*?)(?:^\S|\z)`)
+	reTriggerKey   = regexp.MustCompile(`(?m)^  ([a-z_]+):`)
+	rePermission   = regexp.MustCompile(`(?m)^\s+([a-z-]+): (read|write)\s*$`)
+	reSecret       = regexp.MustCompile(`secrets\.([A-Za-z0-9_]+)`)
+	reReusable     = regexp.MustCompile(`(?m)^\s+uses:\s*\S+/\.github/workflows/([\w.-]+)@([^\s#]+)`)
+	reStepUses     = regexp.MustCompile(`(?m)^\s+-?\s*uses:\s*([^\s#]+)@([^\s#]+)`)
+	reSHA          = regexp.MustCompile(`^[0-9a-f]{40}$`)
+)
+
+// Every workflow has a row in the threat model, and the row states what the workflow's file grants: its triggers,
+// its permissions, the secrets it names or inherits, and the ref of each shared workflow it calls. Widening
+// any of them in a workflow without updating the model fails here.
+func Test_ThreatModel_RowMatchesEachWorkflow(t *testing.T) {
+	doc := readThreatModel(t)
+	for _, f := range workflowFiles(t) {
+		name := filepath.Base(f)
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(raw)
+		row, ok := tableRow(doc, name)
+		if !ok {
+			t.Errorf("THREAT-MODEL.md has no table row for workflow %s", name)
+			continue
+		}
+		need := func(what, token string) {
+			if !strings.Contains(row, token) {
+				t.Errorf("%s: THREAT-MODEL.md row does not state %s (%s)", name, what, token)
 			}
 		}
-		// a blanket grant of every secret must be named as such
-		if strings.Contains(string(b), "secrets: inherit") && !strings.Contains(doc, "secrets: inherit") {
-			t.Errorf("%s passes every secret with `secrets: inherit`; THREAT-MODEL.md does not name that", filepath.Base(f))
+
+		if m := reTriggerBlock.FindStringSubmatch(text); m != nil {
+			for _, k := range reTriggerKey.FindAllStringSubmatch(m[1], -1) {
+				need("trigger", "`"+k[1]+"`")
+			}
+		} else {
+			t.Errorf("%s: could not find its `on:` block", name)
+		}
+		for _, m := range rePermission.FindAllStringSubmatch(text, -1) {
+			need("permission", "`"+m[1]+": "+m[2]+"`")
+		}
+		if strings.Contains(text, "write-all") {
+			t.Errorf("%s uses write-all; name each permission instead", name)
+		}
+		for _, m := range reSecret.FindAllStringSubmatch(text, -1) {
+			if m[1] != "GITHUB_TOKEN" {
+				need("secret", "`"+m[1]+"`")
+			}
+		}
+		if strings.Contains(text, "secrets: inherit") {
+			need("blanket secret grant", "`secrets: inherit`")
+		}
+		for _, m := range reReusable.FindAllStringSubmatch(text, -1) {
+			if reSHA.MatchString(m[2]) {
+				need("shared workflow pinned to a commit", "`"+m[1]+"`")
+				need("shared workflow pinned to a commit", "commit SHA")
+			} else {
+				need("shared workflow ref", "`"+m[1]+"@"+m[2]+"`")
+			}
+		}
+		// the model says every step's action is pinned to a commit
+		for _, m := range reStepUses.FindAllStringSubmatch(text, -1) {
+			if strings.Contains(m[1], ".github/workflows/") || strings.HasPrefix(m[1], "./") {
+				continue
+			}
+			if !reSHA.MatchString(m[2]) {
+				t.Errorf("%s: action %s@%s is not pinned to a commit SHA, which THREAT-MODEL.md says every action is", name, m[1], m[2])
+			}
 		}
 	}
 }
