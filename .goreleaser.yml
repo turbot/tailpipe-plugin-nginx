@@ -1,5 +1,10 @@
-# This is an example goreleaser.yaml file with some sane defaults.
-# Make sure to check the documentation at http://goreleaser.com
+# The plugin is pure Go: cgo is off for every target, so each binary is static and needs no glibc.
+# .github/scripts/check-release-binaries.sh fails a PR whose Linux binaries are not static or not built with the
+# Go version go.mod pins (the `toolchain` line).
+#
+# GOTOOLCHAIN in each build is that same version, written again here on purpose. The shared publish workflow installs its own Go
+# with actions/setup-go, which sets GOTOOLCHAIN=local, so go.mod's `toolchain` line alone would not change the Go that builds a
+# release. When you bump the `toolchain` line, bump all four GOTOOLCHAIN lines with it. The PR check reads only the two Linux binaries, so it catches a stale Linux line, not a darwin one.
 before:
   hooks:
     - go mod tidy
@@ -11,8 +16,8 @@ builds:
     goarch:
       - amd64
     env:
-      - CC=o64-clang
-      - CXX=o64-clang++
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.26.12
     flags:
       - -tags=netgo
     ldflags:
@@ -25,8 +30,8 @@ builds:
     goarch:
       - arm64
     env:
-      - CC=oa64-clang
-      - CXX=oa64-clang++
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.26.12
     flags:
       - -tags=netgo
     ldflags:
@@ -39,8 +44,8 @@ builds:
     goarch:
       - arm64
     env:
-      - CC=aarch64-linux-gnu-gcc
-      - CXX=aarch64-linux-gnu-g++
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.26.12
     flags:
       - -tags=netgo
     ldflags:
@@ -53,8 +58,8 @@ builds:
     goarch:
       - amd64
     env:
-      - CC=x86_64-linux-gnu-gcc
-      - CXX=x86_64-linux-gnu-g++
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.26.12
     flags:
       - -tags=netgo
     ldflags:
