@@ -73,9 +73,8 @@ The table accepts any artifact source (`constants.ArtifactSourceIdentifier`) wit
 (`artifact_source.WithRowPerLine`). Listing and downloading from disk or cloud storage, and the credentials for that,
 belong to the source and Tailpipe; this plugin's code never handles a credential or a bucket name. The files a source
 hands over are then opened **inside the plugin process** by the SDK's artifact loaders, which decompress gzip, zip and
-zstd and split the result into lines, so a hostile compressed artifact is parsed here, by the SDK's code. The plugin
-adds no control of its own at that step: the control is the SDK's (its loaders and its pinned version in `go.mod`
-and `go.sum`). What reaches the
+zstd and split the result into lines, so a hostile compressed artifact is parsed here, by the SDK's code. The control
+at that step is the SDK's (its loaders and its pinned version in `go.mod` and `go.sum`). What reaches the
 plugin's own code is a line of text, which is boundary 1 whether it came from a local file or a bucket.
 
 ### 5. CI and release workflows
@@ -97,9 +96,9 @@ How each shared workflow is pinned:
 - **A full commit SHA**: third-party actions (`actions/checkout`, `actions/setup-go`, `actions/upload-artifact`,
   `golangci/golangci-lint-action`, `goreleaser/goreleaser-action`) and the publish workflow in `registry-publish.yml`. A
   moved tag cannot change what runs.
-- **A tag, `@v0`**: the two Shipyard workflows, which are a moving major version of Turbot's own release tooling and
-  the two that take release secrets by name. The workflow repository is Turbot's own.
-- **A branch, `@main`**: `stale.yml`, `sync-labels.yml`. These follow Turbot's own workflow repo with no review here.
+- **A tag, `@v0`**: the two Shipyard workflows, Turbot's own release tooling and the two that take release
+  secrets by name. The workflow repository is Turbot's own.
+- **A branch, `@main`**: `stale.yml`, `sync-labels.yml`. These follow Turbot's own workflow repo.
   They are meant for jobs that touch only issues and labels. A change to one, or any new `@main` workflow that takes
   secrets, needs a reason in its PR.
 
