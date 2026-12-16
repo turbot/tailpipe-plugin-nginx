@@ -54,6 +54,7 @@ var (
 	reReusable     = regexp.MustCompile(`(?m)^\s+uses:\s*(\S+)/\.github/workflows/([\w.-]+)@([^\s#]+)`)
 	reStepUses     = regexp.MustCompile(`(?m)^\s+-?\s*uses:\s*([^\s#]+)@([^\s#]+)`)
 	reSHA          = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	reWorkflowRow  = regexp.MustCompile("(?m)^\\| `([\\w.-]+\\.ya?ml)` \\|")
 )
 
 // Every workflow has a row in the threat model, and the row states what the workflow's file grants: its triggers,
@@ -123,6 +124,20 @@ func Test_ThreatModel_RowMatchesEachWorkflow(t *testing.T) {
 			if !reSHA.MatchString(m[2]) {
 				t.Errorf("%s: action %s@%s is not pinned to a commit SHA, which THREAT-MODEL.md says every action is", name, m[1], m[2])
 			}
+		}
+	}
+}
+
+// A row for a workflow that no longer exists states a control that does not hold, so it fails here too.
+func Test_ThreatModel_NoRowForAMissingWorkflow(t *testing.T) {
+	doc := readThreatModel(t)
+	have := map[string]bool{}
+	for _, f := range workflowFiles(t) {
+		have[filepath.Base(f)] = true
+	}
+	for _, m := range reWorkflowRow.FindAllStringSubmatch(doc, -1) {
+		if !have[m[1]] {
+			t.Errorf("THREAT-MODEL.md has a row for %s, which is not in .github/workflows/; delete the row", m[1])
 		}
 	}
 }

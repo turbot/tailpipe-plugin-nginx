@@ -2,7 +2,7 @@
 
 This file says what the Nginx plugin for Tailpipe protects, who can reach it from outside, and the control at each
 boundary. A change that removes or weakens a control named here needs a reason in its PR. `threat_model_test.go` fails
-when the workflows or the parsing code drift from what this file names (see [Keeping it current](#keeping-it-current)).
+when a workflow's file and its row here disagree, or this file stops naming a parsing control (see [Keeping it current](#keeping-it-current)).
 
 ## What the plugin is
 
@@ -52,16 +52,6 @@ something other than data, a value that lands in the wrong column, a line that s
 | **Values are data** | `EnrichRow` | Matched text goes into row columns and nowhere else: no `exec`, no file path, no URL, no SQL built here. Times go through the helper that parses them, and an unparseable `time_local` or `time_iso8601` is a row error, not a panic. |
 | **Row errors, not crashes** | `EnrichRow`, the SDK mapper | A line that does not match, or a field that does not parse, fails that row and the collection goes on. |
 
-Residual risks, accepted and named:
-
-- **Reliance on nginx's escaping.** If the operator sets `escape=none` or `escape=json` or collects a log nginx did
-  not write, a field can hold quotes. Fields matched lazily (`$request_uri`, `$http_referer`, `$http_user_agent`) are
-  then bounded only by the text that follows them in the layout, and a hostile value can shift what lands in a
-  neighbouring column. The plugin does not detect this.
-- **A person who can write the log can forge any row.** The plugin cannot tell a real line from a written one.
-- **Log injection into later tools.** The plugin keeps the text as it was logged. A tool that renders a value into a
-  terminal, a page or a query must escape it; that is the consumer's control, not this plugin's.
-
 ### 2. The operator's HCL layout
 
 The `layout` (and the format's name and description) come from the operator's own Tailpipe config. It is **trusted**,
@@ -77,9 +67,6 @@ is local to the machine, between a parent and the child it started. The control 
 system's (process ownership, and the socket the SDK creates). The plugin is not meant to be started by hand, and
 `main.go` takes one argument only, `metadata`, which prints the plugin's metadata and exits.
 
-Anything that can reach that channel can drive the plugin as Tailpipe would, so the plugin is **not** a boundary
-against another process running as the same user.
-
 ### 4. Artifact sources
 
 The table accepts any artifact source (`constants.ArtifactSourceIdentifier`) with one row per line
@@ -88,10 +75,8 @@ belong to the source and Tailpipe; this plugin's code never handles a credential
 hands over are then opened **inside the plugin process** by the SDK's artifact loaders, which decompress gzip, zip and
 zstd and split the result into lines, so a hostile compressed artifact is parsed here, by the SDK's code. The plugin
 adds no control of its own at that step: the control is the SDK's (its loaders and its pinned version in `go.mod`
-and `go.sum`), and a decompression bomb or a malformed archive is a residual risk of the SDK. What reaches the
+and `go.sum`). What reaches the
 plugin's own code is a line of text, which is boundary 1 whether it came from a local file or a bucket.
-
-Residual risk: a person who can write to the log location can plant a crafted archive as well as a crafted line.
 
 ### 5. CI and release workflows
 
@@ -113,8 +98,7 @@ How each shared workflow is pinned:
   `golangci/golangci-lint-action`, `goreleaser/goreleaser-action`) and the publish workflow in `registry-publish.yml`. A
   moved tag cannot change what runs.
 - **A tag, `@v0`**: the two Shipyard workflows, which are a moving major version of Turbot's own release tooling and
-  the two that take release secrets by name. A change to what `@v0` points at runs with those secrets. Accepted: the
-  workflow repository is Turbot's own and is outside this repo's control.
+  the two that take release secrets by name. The workflow repository is Turbot's own.
 - **A branch, `@main`**: `stale.yml`, `sync-labels.yml`. These follow Turbot's own workflow repo with no review here.
   They are meant for jobs that touch only issues and labels. A change to one, or any new `@main` workflow that takes
   secrets, needs a reason in its PR.
@@ -130,22 +114,21 @@ Controls that hold for all of them:
 - The Linux release binaries are checked to be static, built with the Go version `go.mod` pins, and that must be the
   newest patch of its line, by `.github/scripts/check-release-binaries.sh`.
 
-Residual risks: `@main` and `@v0` are mutable; goreleaser is installed as `~> v2`; a maintainer's account can start a
-manual run of any workflow.
-
 ## Out of scope
 
 - The security of Tailpipe, the plugin SDK, DuckDB and go-plugin themselves.
 - The security of nginx and of what a log is stored on.
 - What a person does with query results.
 - A person with write access to the operator's machine or the repository's protected branches.
+- Another process running as the same user as the plugin, which can drive the go-plugin channel as Tailpipe would.
+- What a person who can write to the log location can plant (any line, or a crafted archive).
 
 ## Keeping it current
 
 Change this file in the same PR as the change it describes: a new or changed workflow, a secret, a new token or
 `regexp` use, a new way the plugin reads or writes data, a new source. `threat_model_test.go` at the repository root
 checks each workflow's row in the table above against the workflow's file (its triggers, its permissions, the
-secrets it names or inherits, and the ref of each shared workflow it calls), that every step's action is pinned to
+secrets it names or inherits, and the ref of each shared workflow it calls), that no row names a missing workflow, that every step's action is pinned to
 a commit, and that this file still names each parsing control. `tables/access_log/threat_model_controls_test.go`
 replays a hostile layout and hostile log lines against `GetRegex`, so removing `QuoteMeta`, the token allow-list or
 the concatenation check fails a test. A row's prose, such as what a workflow runs, is for a reviewer to keep true.
