@@ -104,7 +104,6 @@ Everything in `.github/workflows/`, the secrets each holds, and how each shared 
 | `registry-publish.yml` | `push` of a tag `v*` | `contents: read`, `packages: write` | none passed (the job's own `GITHUB_TOKEN` only) | Publishes the plugin to GHCR through `turbot/steampipe-workflows` `registry-publish-ghcr.yml`, **pinned to a commit SHA**. |
 | `shipyard-release.yml` | `push` to `main` or `main-*` and tags, `pull_request` and `pull_request_review` for `main` or `main-*`, `workflow_dispatch` | `contents: write`, `packages: write`, `id-token: write`, `attestations: write`, `pull-requests: write`, `issues: write`, `actions: write`, `statuses: write`, `checks: read`, `deployments: read` | `RELEASE_APP_PRIVATE_KEY`, `SHIPYARD_SLACK_BOT_TOKEN`, `SHIPYARD_ORG_TOKEN`, `WEB_BUILDS_APP_PRIVATE_KEY` | The release flow through `turbot/shipyard-workflows` `router.yml@v0`. Bot-started pushes are refused except three named actor ids. Identical in every repo; do not edit. |
 | `shipyard-pr.yml` | `pull_request_target`, `issue_comment`, `workflow_dispatch` | `contents: read`, `pull-requests: write`, `issues: write`, `statuses: write`, `actions: write`, `id-token: write` | none passed | PR checks through `turbot/shipyard-workflows` `pr.yml@v0`. `pull_request_target` runs the base branch's copy; the PR's code is data, not code to run. Comments count only if they start with `/`. Identical in every repo; do not edit. |
-| `add-issue-to-project.yml` | `issues` opened | `contents: read` | **all**, every secret the repo can see: `secrets: inherit` | Adds the issue to a project through `turbot/steampipe-workflows` `assign-issue-to-project.yml@main`. |
 | `stale.yml` | `schedule` (daily), `workflow_dispatch` | `contents: read`, `issues: write`, `pull-requests: write` | none passed | Closes stale items through `turbot/steampipe-workflows` `stale.yml@main`. |
 | `sync-labels.yml` | `schedule` (weekly), `workflow_dispatch` | `contents: read`, `issues: write` | none passed | Syncs labels through `turbot/steampipe-workflows` `sync-labels.yml@main`. |
 
@@ -116,12 +115,9 @@ How each shared workflow is pinned:
 - **A tag, `@v0`**: the two Shipyard workflows, which are a moving major version of Turbot's own release tooling and
   the two that take release secrets by name. A change to what `@v0` points at runs with those secrets. Accepted: the
   workflow repository is Turbot's own and is outside this repo's control.
-- **A branch, `@main`**: `add-issue-to-project.yml`, `stale.yml`, `sync-labels.yml`. These follow Turbot's own
-  workflow repo with no review here. They are meant for jobs that touch only issues and labels. **`add-issue-to-project.yml`
-  passes every secret the repo can see, the four release secrets included, with `secrets: inherit` to a branch ref,
-  and any opened issue starts it. That is the widest grant in the repo and a known, accepted risk**: the release
-  secrets are not contained to the two `@v0` workflows. Naming the one secret that workflow needs would close it. A
-  change to it, or any new `@main` workflow that takes secrets, needs a reason in its PR.
+- **A branch, `@main`**: `stale.yml`, `sync-labels.yml`. These follow Turbot's own workflow repo with no review here.
+  They are meant for jobs that touch only issues and labels. A change to one, or any new `@main` workflow that takes
+  secrets, needs a reason in its PR.
 
 Controls that hold for all of them:
 
@@ -130,8 +126,7 @@ Controls that hold for all of them:
 - CI on a PR (`test-pr.yml`) has no secrets and a read-only token, so a PR's code cannot reach one.
 - A value an actor chooses (a dispatch input, a branch name) is passed through `env:` and `with:`, not written into a
   shell line.
-- Release secrets are named only in `shipyard-release.yml`, and passed by name to its one shared workflow. The
-  exception is `secrets: inherit`, above.
+- Release secrets are named only in `shipyard-release.yml`, and passed by name to its one shared workflow.
 - The Linux release binaries are checked to be static, built with the Go version `go.mod` pins, and that must be the
   newest patch of its line, by `.github/scripts/check-release-binaries.sh`.
 
