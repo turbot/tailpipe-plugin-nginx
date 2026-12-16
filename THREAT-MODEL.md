@@ -96,8 +96,8 @@ How each shared workflow is pinned:
 - **A full commit SHA**: third-party actions (`actions/checkout`, `actions/setup-go`, `actions/upload-artifact`,
   `golangci/golangci-lint-action`, `goreleaser/goreleaser-action`) and the publish workflow in `registry-publish.yml`. A
   moved tag cannot change what runs.
-- **A tag, `@v0`**: the two Shipyard workflows, Turbot's own release tooling and the two that take release
-  secrets by name. The workflow repository is Turbot's own.
+- **A tag, `@v0`**: the two Shipyard workflows, Turbot's own release tooling. Of these, only
+  `shipyard-release.yml` passes secrets, by name. The workflow repository is Turbot's own.
 - **A branch, `@main`**: `stale.yml`, `sync-labels.yml`. These follow Turbot's own workflow repo.
   They are meant for jobs that touch only issues and labels. A change to one, or any new `@main` workflow that takes
   secrets, needs a reason in its PR.
