@@ -1,3 +1,13 @@
+## [0.4.0] - 2026-12-15
+
+### Security
+
+- The plugin is now built on Tailpipe plugin SDK v0.10.1 and Go 1.26, with updated libraries that fix known security issues. (#83)
+
+### Improvements
+
+- The plugin is now a static, pure-Go binary that runs on any Linux glibc. (#90)
+
 ## v0.3.1 [2025-07-28]
 
 _Dependencies_

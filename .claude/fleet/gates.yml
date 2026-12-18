@@ -1,8 +1,8 @@
 # What a change to the Tailpipe Nginx plugin must run and show before an agent's PR counts as done.
 #
 # Left out on purpose:
-# - `GOOS=linux` on lint, which some Go repos set: the plugin links DuckDB through cgo, and a cross
-#   build cannot compile it, so lint would fail to type-check.
+# - The release binaries (static, built with the Go version go.mod pins): CI builds them with goreleaser
+#   and checks them (.github/scripts/check-release-binaries.sh), and goreleaser is on never_run below.
 # - Collecting real Nginx logs: it reads log files from the machine's own tailpipe config. The
 #   format tests under tables/ are the proof.
 
